@@ -1,0 +1,27 @@
+# Source files
+src/
+tsconfig.json
+
+# Development files
+.git/
+.gitignore
+.claude/
+scripts/
+*.md
+!README.md
+
+# IDE
+.vscode/
+.idea/
+
+# Test files
+__tests__/
+*.test.ts
+*.spec.ts
+coverage/
+
+# Misc
+*.log
+.DS_Store
+Thumbs.db
+需求.md
