@@ -1,11 +1,11 @@
 # ============================================================
-# NPM 一键发布脚本 - Claude Model Manager
+# NPM Publish Script - Claude Model Manager
 # ============================================================
-# 使用方式:
-#   .\scripts\publish.ps1           # 发布 patch 版本 (1.0.0 -> 1.0.1)
-#   .\scripts\publish.ps1 minor     # 发布 minor 版本 (1.0.0 -> 1.1.0)
-#   .\scripts\publish.ps1 major     # 发布 major 版本 (1.0.0 -> 2.0.0)
-#   .\scripts\publish.ps1 1.2.3     # 发布指定版本
+# Usage:
+#   .\scripts\publish.ps1           # patch (1.0.0 -> 1.0.1)
+#   .\scripts\publish.ps1 minor     # minor (1.0.0 -> 1.1.0)
+#   .\scripts\publish.ps1 major     # major (1.0.0 -> 2.0.0)
+#   .\scripts\publish.ps1 1.2.3     # specific version
 # ============================================================
 
 param(
@@ -14,144 +14,159 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# 颜色输出函数
-function Write-Info { param($msg) Write-Host "[INFO] $msg" -ForegroundColor Cyan }
-function Write-Success { param($msg) Write-Host "[SUCCESS] $msg" -ForegroundColor Green }
-function Write-Warning { param($msg) Write-Host "[WARNING] $msg" -ForegroundColor Yellow }
-function Write-Error { param($msg) Write-Host "[ERROR] $msg" -ForegroundColor Red }
+# Color output functions
+function Write-InfoMsg { 
+    param($msg) 
+    Write-Host "[INFO] $msg" -ForegroundColor Cyan 
+}
 
-# 切换到项目根目录
+function Write-SuccessMsg { 
+    param($msg) 
+    Write-Host "[SUCCESS] $msg" -ForegroundColor Green 
+}
+
+function Write-WarnMsg { 
+    param($msg) 
+    Write-Host "[WARNING] $msg" -ForegroundColor Yellow 
+}
+
+function Write-ErrMsg { 
+    param($msg) 
+    Write-Host "[ERROR] $msg" -ForegroundColor Red 
+}
+
+# Change to project root
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProjectRoot = Split-Path -Parent $ScriptDir
 Set-Location $ProjectRoot
 
 Write-Host ""
 Write-Host "============================================" -ForegroundColor Magenta
-Write-Host "   Claude Model Manager - NPM 发布工具" -ForegroundColor Magenta
+Write-Host "   Claude Model Manager - NPM Publish Tool" -ForegroundColor Magenta
 Write-Host "============================================" -ForegroundColor Magenta
 Write-Host ""
 
-# 1. 检查 npm 登录状态
-Write-Info "检查 npm 登录状态..."
+# 1. Check npm login
+Write-InfoMsg "Checking npm login status..."
 try {
     $npmUser = npm whoami 2>&1
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "未登录 npm，请先执行: npm login"
+        Write-ErrMsg "Not logged in to npm. Please run: npm login"
         exit 1
     }
-    Write-Success "已登录 npm 账号: $npmUser"
-} catch {
-    Write-Error "未登录 npm，请先执行: npm login"
+    Write-SuccessMsg "Logged in as: $npmUser"
+}
+catch {
+    Write-ErrMsg "Not logged in to npm. Please run: npm login"
     exit 1
 }
 
-# 2. 检查 git 状态
-Write-Info "检查 git 工作区状态..."
+# 2. Check git status
+Write-InfoMsg "Checking git working directory..."
 $gitStatus = git status --porcelain
 if ($gitStatus) {
-    Write-Warning "检测到未提交的更改:"
+    Write-WarnMsg "Uncommitted changes detected:"
     git status --short
     Write-Host ""
-    $confirm = Read-Host "是否继续发布? (y/N)"
+    $confirm = Read-Host "Continue publishing? (y/N)"
     if ($confirm -ne "y" -and $confirm -ne "Y") {
-        Write-Info "发布已取消"
+        Write-InfoMsg "Publishing cancelled"
         exit 0
     }
 }
 
-# 3. 安装依赖
-Write-Info "安装依赖..."
+# 3. Install dependencies
+Write-InfoMsg "Installing dependencies..."
 npm install
 if ($LASTEXITCODE -ne 0) {
-    Write-Error "依赖安装失败"
+    Write-ErrMsg "Failed to install dependencies"
     exit 1
 }
 
-# 4. 构建项目
-Write-Info "构建项目..."
+# 4. Build project
+Write-InfoMsg "Building project..."
 npm run build
 if ($LASTEXITCODE -ne 0) {
-    Write-Error "构建失败"
+    Write-ErrMsg "Build failed"
     exit 1
 }
-Write-Success "构建成功"
+Write-SuccessMsg "Build successful"
 
-# 5. 检查构建产物
+# 5. Verify build output
 if (-not (Test-Path "dist/index.js")) {
-    Write-Error "构建产物 dist/index.js 不存在"
+    Write-ErrMsg "Build output dist/index.js not found"
     exit 1
 }
-Write-Success "构建产物验证通过"
+Write-SuccessMsg "Build output verified"
 
-# 6. 获取当前版本
+# 6. Get current version
 $packageJson = Get-Content "package.json" | ConvertFrom-Json
 $currentVersion = $packageJson.version
-Write-Info "当前版本: $currentVersion"
+Write-InfoMsg "Current version: $currentVersion"
 
-# 7. 更新版本号
-Write-Info "更新版本号 ($VersionBump)..."
+# 7. Update version
+Write-InfoMsg "Updating version ($VersionBump)..."
 if ($VersionBump -match '^\d+\.\d+\.\d+') {
-    # 指定具体版本
     npm version $VersionBump --no-git-tag-version
-} else {
-    # 使用 patch/minor/major
+}
+else {
     npm version $VersionBump --no-git-tag-version
 }
 
 if ($LASTEXITCODE -ne 0) {
-    Write-Error "版本更新失败"
+    Write-ErrMsg "Version update failed"
     exit 1
 }
 
-# 获取新版本
+# Get new version
 $packageJson = Get-Content "package.json" | ConvertFrom-Json
 $newVersion = $packageJson.version
-Write-Success "版本已更新: $currentVersion -> $newVersion"
+Write-SuccessMsg "Version updated: $currentVersion -> $newVersion"
 
-# 8. 发布确认
+# 8. Confirm publish
 Write-Host ""
 Write-Host "============================================" -ForegroundColor Yellow
-Write-Host "   准备发布包信息:" -ForegroundColor Yellow
+Write-Host "   Package Info:" -ForegroundColor Yellow
 Write-Host "============================================" -ForegroundColor Yellow
-Write-Host "   包名: $($packageJson.name)"
-Write-Host "   版本: $newVersion"
-Write-Host "   描述: $($packageJson.description)"
+Write-Host "   Name: $($packageJson.name)"
+Write-Host "   Version: $newVersion"
+Write-Host "   Description: $($packageJson.description)"
 Write-Host "============================================" -ForegroundColor Yellow
 Write-Host ""
 
-$confirm = Read-Host "确认发布到 npm? (y/N)"
+$confirm = Read-Host "Confirm publish to npm? (y/N)"
 if ($confirm -ne "y" -and $confirm -ne "Y") {
-    Write-Info "发布已取消，正在回退版本..."
+    Write-InfoMsg "Publishing cancelled, rolling back version..."
     npm version $currentVersion --no-git-tag-version --allow-same-version
-    Write-Info "版本已回退到 $currentVersion"
+    Write-InfoMsg "Version rolled back to $currentVersion"
     exit 0
 }
 
-# 9. 发布到 npm
-Write-Info "发布到 npm..."
+# 9. Publish to npm
+Write-InfoMsg "Publishing to npm..."
 npm publish --access public
 if ($LASTEXITCODE -ne 0) {
-    Write-Error "发布失败"
-    Write-Info "正在回退版本..."
+    Write-ErrMsg "Publish failed"
+    Write-InfoMsg "Rolling back version..."
     npm version $currentVersion --no-git-tag-version --allow-same-version
     exit 1
 }
 
-Write-Success "发布成功!"
+Write-SuccessMsg "Published successfully!"
 
-# 10. 创建 git tag 并提交
-Write-Info "创建 git commit 和 tag..."
+# 10. Create git tag and commit
+Write-InfoMsg "Creating git commit and tag..."
 git add package.json package-lock.json
 git commit -m "chore: release v$newVersion"
 git tag -a "v$newVersion" -m "Release v$newVersion"
 
 Write-Host ""
 Write-Host "============================================" -ForegroundColor Green
-Write-Host "   发布完成!" -ForegroundColor Green
+Write-Host "   Publish Complete!" -ForegroundColor Green
 Write-Host "============================================" -ForegroundColor Green
-Write-Host "   版本: v$newVersion"
-Write-Host "   查看: https://www.npmjs.com/package/$($packageJson.name)"
+Write-Host "   Version: v$newVersion"
+Write-Host "   View: https://www.npmjs.com/package/$($packageJson.name)"
 Write-Host ""
-Write-Host "   推送 tag 到远程仓库:" -ForegroundColor Cyan
+Write-Host "   Push tag to remote:" -ForegroundColor Cyan
 Write-Host "   git push && git push --tags" -ForegroundColor White
 Write-Host "============================================" -ForegroundColor Green
